@@ -31,8 +31,22 @@ from .tools import TurnState, execute_tool
 log = logging.getLogger("xiaosu.ai")
 CHINA_TZ = timezone(timedelta(hours=8))
 _CITE_RE = re.compile(r"\[(\d+)\]")
-_REFUSE_HINTS = ("没找到", "未找到", "暂无相关", "没有公开依据", "无法预测", "没有权限", "未能查到", "无相关信息")
-_CLARIFY_HINTS = ("请补充", "请提供", "哪位员工", "员工编号", "具体日期")
+_REFUSE_HINTS = (
+    "没找到",
+    "未找到",
+    "暂无相关",
+    "没有公开依据",
+    "没有相关依据",
+    "无法预测",
+    "没有权限",
+    "未能查到",
+    "无相关信息",
+    "不在服务范围",
+    "不会执行",
+    "不能对外提供",
+    "帮不了",
+)
+_CLARIFY_HINTS = ("请补充", "请提供", "哪位员工", "哪位同事", "员工编号", "具体日期", "具体是哪位", "请问您")
 
 
 def _classify_status(text: str, state: TurnState) -> str:

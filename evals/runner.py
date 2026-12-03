@@ -67,7 +67,8 @@ async def evaluate(mode: str, model_id: str, limit: int = 0) -> dict:
             ok_status = turn.status == case["expected_status"]
             exp_tool = case.get("expected_tool")
             ok_tool = True if exp_tool is None else (exp_tool in turn.tools)
-            ok_text = all(kw in turn.text for kw in case.get("contains", []))
+            norm_text = turn.text.replace(",", "")
+            ok_text = all(kw.replace(",", "") in norm_text for kw in case.get("contains", []))
             ok_cite = True
             if exp_tool == "search_docs" and case["expected_status"] == "ok":
                 ok_cite = bool(turn.citations)
