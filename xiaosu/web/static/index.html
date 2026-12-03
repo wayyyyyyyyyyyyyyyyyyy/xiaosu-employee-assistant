@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>小苏 · 公司内部 AI 助手管理后台</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand-group">
+        <span class="logo-dot">苏</span>
+        <div>
+          <div class="brand-title">小苏 · 内部 AI 助手</div>
+          <div class="brand-sub">知识库维护 · 问答调试 · 多端 IM 监控</div>
+        </div>
+      </div>
+      <div class="im-pills" id="im-pills">
+        <span class="pill off" id="pill-feishu">飞书：读取中</span>
+        <span class="pill off" id="pill-dingtalk">钉钉：读取中</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <section class="stats-grid" id="stats-grid">
+      <div class="stat-card"><span class="stat-k">知识库</span><strong class="stat-v" id="st-docs">-</strong><small id="st-chunks">-</small></div>
+      <div class="stat-card"><span class="stat-k">累计 / 今日提问</span><strong class="stat-v" id="st-turns">-</strong><small id="st-tools">-</small></div>
+      <div class="stat-card warn"><span class="stat-k">未答上来（可点击排查）</span><strong class="stat-v" id="st-unanswered">-</strong><small>拒答 / 澄清 / 报错</small></div>
+      <div class="stat-card"><span class="stat-k">累计 Token 与费用</span><strong class="stat-v" id="st-tokens">-</strong><small id="st-cost">-</small></div>
+    </section>
+
+    <nav class="tabs" aria-label="后台导航">
+      <button class="tab sel" data-tab="docs">知识库管理</button>
+      <button class="tab" data-tab="chat">对话调试</button>
+      <button class="tab" data-tab="logs">对话日志与链路</button>
+      <button class="tab" data-tab="settings">模型与接入设置</button>
+    </nav>
+
+    <main>
+      <section id="tab-docs" class="view">
+        <div class="section-head">
+          <div>
+            <h2>文档知识库</h2>
+            <p class="muted">支持 Markdown、TXT、PDF、Word（.docx）。同名同内容自动跳过，新版同名上传即时替换索引。</p>
+          </div>
+          <label class="btn primary" for="doc-upload">上传文档（支持多选）</label>
+          <input id="doc-upload" type="file" multiple accept=".md,.txt,.pdf,.docx" hidden>
+        </div>
+        <div id="drop-zone" class="drop-zone">将文件拖拽到此处上传，或点击右上角按钮（单份上限 12 MB）</div>
+        <div id="doc-list" class="card"></div>
+      </section>
+
+      <section id="tab-chat" class="view" hidden>
+        <div class="section-head">
+          <div>
+            <h2>对话调试台</h2>
+            <p class="muted">模拟员工多轮对话，实时查看流式回答、工具调用路径、原文定位与 Token/费用。</p>
+          </div>
+          <div class="row-actions">
+            <span class="badge" id="chat-model-badge">-</span>
+            <span class="muted small" id="chat-session-id"></span>
+            <button class="btn ghost" id="btn-new-session">新会话</button>
+          </div>
+        </div>
+        <div class="presets" id="chat-presets"></div>
+        <div id="chat-thread" class="chat-thread card" aria-live="polite"></div>
+        <form id="chat-form" class="chat-composer card">
+          <textarea id="chat-input" rows="2" maxlength="3000" placeholder="输入员工问题（Enter 发送，Shift+Enter 换行）"></textarea>
+          <button type="submit" class="btn primary" id="chat-send">发送</button>
+        </form>
+      </section>
+
+      <section id="tab-logs" class="view" hidden>
+        <div class="section-head">
+          <div>
+            <h2>对话审计日志</h2>
+            <p class="muted">全渠道（飞书 / 钉钉 / 网页 / MCP）提问历史，支持排查未命中问题与单轮 Trace 耗时分析。</p>
+          </div>
+          <div class="row-actions">
+            <button class="btn warn-soft" id="btn-only-unanswered">仅看未答上来</button>
+            <button class="btn ghost" id="btn-refresh-logs">刷新</button>
+          </div>
+        </div>
+        <div class="filters card">
+          <select id="flt-channel">
+            <option value="">全部渠道</option>
+            <option value="feishu">飞书</option>
+            <option value="dingtalk">钉钉</option>
+            <option value="web">网页调试</option>
+            <option value="mcp">MCP</option>
+          </select>
+          <select id="flt-status">
+            <option value="">全部状态</option>
+            <option value="ok">正常回答 (ok)</option>
+            <option value="unanswered">未答上来 (拒答/澄清/报错)</option>
+            <option value="refused">仅拒答 (refused)</option>
+            <option value="clarify">需澄清 (clarify)</option>
+            <option value="error">调用报错 (error)</option>
+          </select>
+          <select id="flt-tool">
+            <option value="">工具不限</option>
+            <option value="used">触发了工具</option>
+            <option value="none">未触发工具</option>
+          </select>
+          <input id="flt-query" type="search" placeholder="按提问或回答关键词检索…">
+        </div>
+        <div id="log-list" class="card"></div>
+      </section>
+
+      <section id="tab-settings" class="view" hidden>
+        <div class="section-head">
+          <div>
+            <h2>模型供应商与 IM 接入设置</h2>
+            <p class="muted">热切换当前默认问答模型，并测试在线模型连通性。</p>
+          </div>
+        </div>
+        <div class="settings-grid">
+          <div class="card panel">
+            <h3>对话模型切换</h3>
+            <div class="field-row">
+              <select id="model-select"></select>
+              <button class="btn primary" id="btn-save-model">应用模型</button>
+              <button class="btn ghost" id="btn-test-model">测试连通性</button>
+            </div>
+            <p class="muted small" id="model-hint"></p>
+            <div id="model-test-result" class="test-box" hidden></div>
+          </div>
+          <div class="card panel">
+            <h3>IM 平台运行状态</h3>
+            <div id="im-status-detail" class="im-detail-list"></div>
+            <p class="muted small">凭据在 <code>.env</code> 中配置；启动后端时若检测到凭据会自动拉起对应长连接桥接进程。</p>
+          </div>
+        </div>
+      </section>
+
+      <div id="toast" class="toast" role="status"></div>
+    </main>
+  </div>
+
+  <aside id="drawer" class="drawer" hidden>
+    <div class="drawer-head">
+      <h3 id="drawer-title">详情预览</h3>
+      <div class="row-actions">
+        <a id="drawer-external" class="btn ghost small-btn" target="_blank" rel="noopener" hidden>独立页面打开</a>
+        <button id="drawer-close" class="btn ghost small-btn">关闭</button>
+      </div>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <script type="module" src="/static/admin.js"></script>
+</body>
+</html>
