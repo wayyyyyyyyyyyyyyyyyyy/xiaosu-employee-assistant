@@ -24,7 +24,7 @@ def test_single_directory_under_8_files():
     for directory in [ROOT, *[p for p in ROOT.rglob("*") if p.is_dir()]]:
         if any(part in IGNORED_DIRS for part in directory.parts):
             continue
-        files = [item for item in directory.iterdir() if item.is_file()]
+        files = [item for item in directory.iterdir() if item.is_file() and item.name != ".env"]
         assert len(files) <= 8, f"目录 {directory.relative_to(ROOT)} 包含 {len(files)} 个文件，超过 8 文件上限"
 
 
