@@ -1,0 +1,17 @@
+services:
+  xiaosu:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: xiaosu-assistant
+    env_file:
+      - ../.env
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8765"
+    ports:
+      - "8765:8765"
+    volumes:
+      - ../runtime:/app/runtime
+      - ../logs:/app/logs
+    restart: unless-stopped

@@ -1,0 +1,36 @@
+[project]
+name = "xiaosu-assistant"
+version = "0.2.0"
+description = "公司内部 AI 助手「小苏」：企业知识库 RAG、内部系统工具调用、多端 IM 接入与 MCP 服务"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "httpx>=0.27,<1",
+    "pydantic>=2.9,<3",
+    "python-dotenv>=1,<2",
+    "python-multipart>=0.0.20,<1",
+    "pypdf>=5,<8",
+    "python-docx>=1.1,<2",
+    "lark-oapi>=1.4,<2",
+    "dingtalk-stream>=0.24,<1",
+    "mcp>=1.2,<2",
+    "tzdata>=2025.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8,<10",
+    "pytest-asyncio>=0.25,<2",
+    "fpdf2>=2.8,<3",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-q"
+
+[tool.uv]
+package = false

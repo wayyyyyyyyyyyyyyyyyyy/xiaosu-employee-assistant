@@ -1,0 +1,5 @@
+*.sh text eol=lf
+*.png binary
+*.docx binary
+*.pdf binary
+*.mp4 binary
