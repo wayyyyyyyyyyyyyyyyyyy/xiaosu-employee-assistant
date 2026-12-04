@@ -211,3 +211,56 @@ def test_safe_calculator_blocks_code_injection():
     assert safe_calculate("round((2430 - 1320) / 2430 * 100, 2)")["result"] == 45.68
     assert "error" in safe_calculate("__import__('os').system('echo hacked')")
     assert "error" in safe_calculate("10 ** 999")
+
+
+async def test_cross_tool_attaches_kb_citation_when_marker_omitted(monkeypatch: pytest.MonkeyPatch):
+    reg = _test_registry(monkeypatch)
+    responses = iter(
+        [
+            _sse_tool_call("c1", "search_employees", {"query": "张三"}),
+            _sse_tool_call("c2", "search_docs", {"query": "年假"}),
+            _sse_text(["张三工龄满两年，每年 5 天年假。"]),
+        ]
+    )
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda _req: next(responses)))
+
+    async def _noop(_p: str) -> None:
+        return None
+
+    with patch("xiaosu.ai.engine.httpx.AsyncClient", return_value=client):
+        res = await run_turn(
+            question="张三每年有多少天年假？",
+            history=[],
+            model_id="deepseek-chat",
+            runner=_fake_runner,
+            emit=_noop,
+            registry=reg,
+            enable_fallback=False,
+        )
+    assert res.status == "ok" and len(res.citations) == 1 and res.citations[0].doc_id == 1
+
+
+async def test_cited_answer_with_soft_refusal_tail_stays_ok(monkeypatch: pytest.MonkeyPatch):
+    reg = _test_registry(monkeypatch)
+    responses = iter(
+        [
+            _sse_tool_call("c1", "search_docs", {"query": "年假"}),
+            _sse_text(["员工每年享有 5 天带薪年假 [1]；其余特殊补贴暂未找到特别说明。"]),
+        ]
+    )
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda _req: next(responses)))
+
+    async def _noop(_p: str) -> None:
+        return None
+
+    with patch("xiaosu.ai.engine.httpx.AsyncClient", return_value=client):
+        res = await run_turn(
+            question="年假有多少天？",
+            history=[],
+            model_id="deepseek-chat",
+            runner=_fake_runner,
+            emit=_noop,
+            registry=reg,
+            enable_fallback=False,
+        )
+    assert res.status == "ok" and len(res.citations) == 1 and "[1]" in res.text

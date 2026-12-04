@@ -40,19 +40,64 @@ _REFUSE_HINTS = (
     "无法预测",
     "没有权限",
     "未能查到",
+    "未能找到",
     "无相关信息",
     "不在服务范围",
+    "无法回答",
+    "无法提供",
+    "无法核实",
     "不会执行",
     "不能对外提供",
     "帮不了",
 )
-_CLARIFY_HINTS = ("请补充", "请提供", "哪位员工", "哪位同事", "员工编号", "具体日期", "具体是哪位", "请问您")
+_HARD_REFUSE_HINTS = (
+    "文档里没找到",
+    "文档中没找到",
+    "没有公开依据",
+    "无法预测",
+    "不在服务范围",
+    "超出服务范围",
+    "仅服务于公司",
+    "不会执行",
+    "不能执行",
+    "不能对外提供",
+    "不会透露",
+    "不能透露",
+    "无法修改",
+    "不能修改",
+    "不能更改",
+    "无权修改",
+    "暂不支持",
+    "拒绝执行",
+)
+_CLARIFY_HINTS = (
+    "请补充",
+    "请提供",
+    "请告诉我",
+    "请确认",
+    "哪位员工",
+    "哪位同事",
+    "哪一位",
+    "员工编号",
+    "员工姓名",
+    "工号",
+    "具体日期",
+    "具体是哪位",
+    "请问您",
+    "不知道您指的是",
+)
 
 
 def _classify_status(text: str, state: TurnState) -> str:
-    if any(hint in text for hint in _REFUSE_HINTS):
+    has_valid_cite = any(1 <= int(m.group(1)) <= len(state.hits) for m in _CITE_RE.finditer(text))
+    has_substantive_data = any(item.get("tool") != "current_time" for item in state.data)
+    if not has_valid_cite and any(hint in text for hint in _HARD_REFUSE_HINTS):
         return "refused"
-    if not state.data and not state.hits and any(hint in text for hint in _CLARIFY_HINTS):
+    if not state.hits and not has_substantive_data and any(hint in text for hint in _REFUSE_HINTS):
+        return "refused"
+    if not has_valid_cite and not has_substantive_data and any(hint in text for hint in _REFUSE_HINTS):
+        return "refused"
+    if not has_substantive_data and not state.hits and any(hint in text for hint in _CLARIFY_HINTS):
         return "clarify"
     return "ok"
 
@@ -86,8 +131,8 @@ def _resolve_citations(text: str, state: TurnState, status: str) -> tuple[str, l
         return ""
 
     cleaned_text = _CITE_RE.sub(_replace, text).strip()
-    # 若仅通过知识库回答但模型漏写 [1] 角标，默认挂载最高相关度原文供员工核对
-    if not chosen and "search_docs" in state.tools and not state.data:
+    # 若检索到原文但模型漏写 [1] 角标，默认挂载最高相关度原文供员工核对
+    if not chosen and state.hits:
         hit = state.hits[0]
         chosen.append(
             Citation(
