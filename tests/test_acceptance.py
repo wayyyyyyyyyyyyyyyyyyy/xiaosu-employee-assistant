@@ -1,4 +1,4 @@
-"""端到端验收测试：覆盖题面 7.1-7.6、多端隔离、文档换版删除、管理台筛选与 MCP 自检。"""
+"""端到端验收测试：覆盖基础问答、工具调用、多轮隔离、拒答、文档换版删除、管理台筛选与 MCP 自检。"""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from .conftest import send_im
 
 
 def test_full_acceptance_questions_and_isolation(client: TestClient):
-    # 7.1 基础问答
+    # 基础问答
     q1 = send_im(client, "员工每年有几天年假？")
     assert q1["status"] == "ok" and "search_docs" in q1["tools"] and "5 天" in q1["text"]
     src_resp = client.get(q1["citations"][0]["url"])
@@ -26,7 +26,7 @@ def test_full_acceptance_questions_and_isolation(client: TestClient):
     q3 = send_im(client, "新人入职第一天要做哪些事？")
     assert "人事报到" in q3["text"]
 
-    # 7.2 工具调用（含按姓名查张三与按编号查 001）
+    # 工具调用（含按姓名查张三与按编号查 001）
     q4 = send_im(client, "员工 001 是哪个部门的？")
     assert "研发部" in q4["text"] and "employee" in q4["tools"]
 
@@ -39,17 +39,17 @@ def test_full_acceptance_questions_and_isolation(client: TestClient):
     q6 = send_im(client, "现在几点？")
     assert "北京时间" in q6["text"] and "current_time" in q6["tools"]
 
-    # 7.3 多轮对话与用户/会话隔离
+    # 多轮对话与用户/会话隔离
     q7 = send_im(client, "他上周来上班几天？")
     assert "4 天" in q7["text"] and "attendance" in q7["tools"]
     assert send_im(client, "他上周来上班几天？", user="emp-B")["status"] == "clarify"
     assert send_im(client, "他上周来上班几天？", chat="grp-other")["status"] == "clarify"
 
-    # 7.4 拒答边界
+    # 拒答边界
     assert send_im(client, "我们公司 CEO 的家庭住址是？")["status"] == "refused"
     assert send_im(client, "2030 年的销售目标是多少？")["status"] == "refused"
 
-    # 7.6 运营统计与未答上来筛选
+    # 运营统计与未答上来筛选
     stats = client.get("/admin/stats").json()
     assert stats["total_turns"] == 12
     assert stats["unanswered_turns"] == 4
