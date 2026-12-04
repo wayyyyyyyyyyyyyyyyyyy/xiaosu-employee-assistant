@@ -16,7 +16,7 @@ def main() -> None:
     if host not in {"localhost", "127.0.0.1", "::1"} and not os.getenv("ADMIN_PASSWORD", "").strip():
         raise SystemExit("监听非本机地址前，请先在 .env 中设置 ADMIN_PASSWORD。")
     port = int(os.getenv("PORT", "8765"))
-    uvicorn.run("xiaosu.web.app:app", host=host, port=port)
+    uvicorn.run("xiaosu.web.app:app", host=host, port=port, proxy_headers=True, forwarded_allow_ips="*")
 
 
 if __name__ == "__main__":

@@ -47,8 +47,12 @@ def require_admin(request: Request, credentials: HTTPBasicCredentials | None = D
         raise HTTPException(403, "管理后台仅对本机开放，公网访问请先配置 ADMIN_PASSWORD")
 
     origin = request.headers.get("origin")
-    if origin and origin != str(request.base_url).rstrip("/"):
-        raise HTTPException(403, "跨来源的管理操作已被拒绝")
+    if origin:
+        proto = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+        host_hdr = request.headers.get("host", request.url.netloc).strip()
+        allowed = {str(request.base_url).rstrip("/"), f"{proto}://{host_hdr}"}
+        if origin.rstrip("/") not in allowed:
+            raise HTTPException(403, "跨来源的管理操作已被拒绝")
 
 
 def require_bridge(request: Request) -> None:
@@ -115,6 +119,10 @@ def create_app(root: Path | None = None, enable_bridge: bool = True) -> FastAPI:
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     guard = [Depends(require_admin)]
     app.include_router(internal_api_router, dependencies=guard)
+
+    @app.get("/healthz")
+    def healthz():
+        return {"status": "ok"}
 
     @app.get("/", dependencies=guard)
     def home():

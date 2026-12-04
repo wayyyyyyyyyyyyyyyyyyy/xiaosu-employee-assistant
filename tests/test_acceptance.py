@@ -83,7 +83,7 @@ def test_admin_doc_upload_replace_delete_and_dingtalk_channel(client: TestClient
     assert send_im(client, "晚班接驳车几点发车？", channel="dingtalk")["status"] == "refused"
 
 
-def test_web_streaming_static_assets_and_error_handling(client: TestClient):
+def test_web_streaming_static_assets_and_error_handling(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     for path in ("/", "/static/styles.css", "/static/api.js", "/static/chat.js", "/static/admin.js"):
         assert client.get(path).status_code == 200
 
@@ -101,6 +101,31 @@ def test_web_streaming_static_assets_and_error_handling(client: TestClient):
     assert err["status"] == "error" and "API Key" in err["text"]
     assert client.post("/admin/settings/test", json={"model": "deepseek-chat"}).status_code == 400
     assert client.post("/admin/settings/test", json={"model": "mock"}).json()["ok"] is True
+
+    assert client.get("/healthz").json() == {"status": "ok"}
+    monkeypatch.setenv("ADMIN_PASSWORD", "demo-pass-123")
+    assert client.get("/healthz").status_code == 200
+    assert client.get("/").status_code == 401
+    ok_proxy = client.get(
+        "/admin/stats",
+        auth=("admin", "demo-pass-123"),
+        headers={
+            "Origin": "https://demo.onrender.com",
+            "Host": "demo.onrender.com",
+            "X-Forwarded-Proto": "https",
+        },
+    )
+    assert ok_proxy.status_code == 200
+    bad_origin = client.get(
+        "/admin/stats",
+        auth=("admin", "demo-pass-123"),
+        headers={
+            "Origin": "https://evil.example",
+            "Host": "demo.onrender.com",
+            "X-Forwarded-Proto": "https",
+        },
+    )
+    assert bad_origin.status_code == 403
 
 
 def test_mcp_server_registers_six_tools(tmp_path, monkeypatch: pytest.MonkeyPatch):
