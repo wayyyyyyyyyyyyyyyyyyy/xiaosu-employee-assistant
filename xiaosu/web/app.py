@@ -35,6 +35,7 @@ basic_auth = HTTPBasic(auto_error=False)
 
 def require_admin(request: Request, credentials: HTTPBasicCredentials | None = Depends(basic_auth)) -> None:
     password = os.getenv("ADMIN_PASSWORD", "").strip()
+    demo_public = os.getenv("DEMO_PUBLIC", "").strip().lower() in {"1", "true", "yes"}
     if password:
         ok = (
             credentials is not None
@@ -43,7 +44,7 @@ def require_admin(request: Request, credentials: HTTPBasicCredentials | None = D
         )
         if not ok:
             raise HTTPException(401, "请使用管理员账号登录", headers={"WWW-Authenticate": "Basic"})
-    elif request.url.hostname not in {"localhost", "127.0.0.1", "::1", "testserver"}:
+    elif not demo_public and request.url.hostname not in {"localhost", "127.0.0.1", "::1", "testserver"}:
         raise HTTPException(403, "管理后台仅对本机开放，公网访问请先配置 ADMIN_PASSWORD")
 
     origin = request.headers.get("origin")

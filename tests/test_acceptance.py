@@ -127,6 +127,27 @@ def test_web_streaming_static_assets_and_error_handling(client: TestClient, monk
     )
     assert bad_origin.status_code == 403
 
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    monkeypatch.setenv("DEMO_PUBLIC", "true")
+    ok_demo = client.get(
+        "/admin/stats",
+        headers={
+            "Origin": "https://demo.hf.space",
+            "Host": "demo.hf.space",
+            "X-Forwarded-Proto": "https",
+        },
+    )
+    assert ok_demo.status_code == 200
+    bad_demo_origin = client.get(
+        "/admin/stats",
+        headers={
+            "Origin": "https://evil.example",
+            "Host": "demo.hf.space",
+            "X-Forwarded-Proto": "https",
+        },
+    )
+    assert bad_demo_origin.status_code == 403
+
 
 def test_mcp_server_registers_six_tools(tmp_path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("DEFAULT_MODEL", "deepseek-chat")
