@@ -86,6 +86,7 @@ async def evaluate(mode: str, model_id: str, limit: int = 0) -> dict:
                     "tokens": turn.tokens,
                     "cost_cny": turn.cost_cny,
                     "latency_ms": turn.latency_ms,
+                    "text": turn.text[:300],
                     "reasons": [
                         r
                         for cond, r in [

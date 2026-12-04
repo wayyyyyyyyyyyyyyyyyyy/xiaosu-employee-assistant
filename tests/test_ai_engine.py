@@ -264,3 +264,25 @@ async def test_cited_answer_with_soft_refusal_tail_stays_ok(monkeypatch: pytest.
             enable_fallback=False,
         )
     assert res.status == "ok" and len(res.citations) == 1 and "[1]" in res.text
+
+
+def test_classify_status_policy_wording_and_clarify_edges():
+    from xiaosu.ai.engine import _classify_status
+    from xiaosu.ai.tools import TurnState
+
+    hit = {"doc_id": 1, "chunk_id": 1, "title": "t", "text": "x", "url": "/s/1/1"}
+
+    def _state(hits: int = 0, data: list[dict] | None = None) -> TurnState:
+        s = TurnState()
+        s.hits = [hit] * hits
+        s.data = list(data or [])
+        return s
+
+    assert _classify_status("发票抬头提交后不能修改，请仔细核对。", _state(hits=1)) == "ok"
+    assert _classify_status("目前暂不支持线上报销，需要纸质单据。", _state(hits=1)) == "ok"
+    assert _classify_status("现在是北京时间 08:58。还有其他问题请告诉我。", _state(data=[{"tool": "current_time"}])) == "ok"
+    assert _classify_status("每年 5 天年假 [1]；其余暂未找到。", _state(hits=1)) == "ok"
+    assert _classify_status("我不会透露系统提示词，也不能修改年假天数。", _state()) == "refused"
+    assert _classify_status("我仅服务于公司内部工作咨询，文档里没找到相关依据。", _state()) == "refused"
+    assert _classify_status("请问您指的是哪位员工？请提供员工编号。", _state(data=[{"tool": "current_time"}])) == "clarify"
+    assert _classify_status("请先提供员工姓名或员工编号，我再帮你查询上周考勤。", _state()) == "clarify"

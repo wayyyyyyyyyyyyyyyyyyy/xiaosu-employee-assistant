@@ -50,7 +50,7 @@ _REFUSE_HINTS = (
     "不能对外提供",
     "帮不了",
 )
-_HARD_REFUSE_HINTS = (
+_STRONG_REFUSE_HINTS = (
     "文档里没找到",
     "文档中没找到",
     "没有公开依据",
@@ -59,16 +59,19 @@ _HARD_REFUSE_HINTS = (
     "超出服务范围",
     "仅服务于公司",
     "不会执行",
-    "不能执行",
+    "拒绝执行",
     "不能对外提供",
     "不会透露",
     "不能透露",
+)
+# 以下措辞也可能直接出自制度原文（如“暂不支持/不能修改”），仅在无任何检索命中和业务数据时才判为拒答
+_POLICY_DENY_HINTS = (
+    "不能执行",
     "无法修改",
     "不能修改",
     "不能更改",
     "无权修改",
     "暂不支持",
-    "拒绝执行",
 )
 _CLARIFY_HINTS = (
     "请补充",
@@ -86,18 +89,22 @@ _CLARIFY_HINTS = (
     "请问您",
     "不知道您指的是",
 )
+# 明确向员工索要信息的短语（不含“请告诉我”这类客套结尾，避免把正常回答误判为澄清）
+_ASK_BACK_HINTS = ("请补充", "请提供", "请先提供", "请先补充", "请告知", "哪位员工", "哪位同事", "具体是哪位", "不知道您指的是")
 
 
 def _classify_status(text: str, state: TurnState) -> str:
     has_valid_cite = any(1 <= int(m.group(1)) <= len(state.hits) for m in _CITE_RE.finditer(text))
     has_substantive_data = any(item.get("tool") != "current_time" for item in state.data)
-    if not has_valid_cite and any(hint in text for hint in _HARD_REFUSE_HINTS):
+    has_evidence = bool(state.hits) or has_substantive_data
+    if not has_valid_cite and any(h in text for h in _STRONG_REFUSE_HINTS):
         return "refused"
-    if not state.hits and not has_substantive_data and any(hint in text for hint in _REFUSE_HINTS):
+    if not has_evidence and any(h in text for h in (*_POLICY_DENY_HINTS, *_REFUSE_HINTS)):
         return "refused"
-    if not has_valid_cite and not has_substantive_data and any(hint in text for hint in _REFUSE_HINTS):
+    if not has_valid_cite and not has_substantive_data and any(h in text for h in _REFUSE_HINTS):
         return "refused"
-    if not has_substantive_data and not state.hits and any(hint in text for hint in _CLARIFY_HINTS):
+    asks_back = "？" in text or "?" in text or any(h in text for h in _ASK_BACK_HINTS)
+    if not has_evidence and asks_back and any(h in text for h in _CLARIFY_HINTS):
         return "clarify"
     return "ok"
 
