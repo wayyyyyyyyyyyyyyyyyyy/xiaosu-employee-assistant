@@ -116,6 +116,7 @@ class AssistantService:
         msg: IncomingPayload,
         emit: Emitter,
         status_emit: Emitter | None = None,
+        model_override: str | None = None,
     ) -> dict[str, Any]:
         scope = (msg.channel, msg.user_id, msg.chat_id)
         bucket = self.locks[hash(scope) % len(self.locks)]
@@ -127,7 +128,12 @@ class AssistantService:
                 return cached
 
             cfg = load_config(self.root_dir)
-            model_id = self.current_model()
+            reg = ModelRegistry.from_env()
+            model_id = (
+                model_override
+                if model_override and reg.get(model_override) is not None
+                else self.current_model()
+            )
             trace = TraceContext()
             try:
                 turn = await run_turn(
@@ -136,7 +142,7 @@ class AssistantService:
                     model_id=model_id,
                     runner=self.execute_tool,
                     emit=emit,
-                    registry=ModelRegistry.from_env(),
+                    registry=reg,
                     enable_fallback=cfg.enable_fallback,
                     trace=trace,
                     status_emit=status_emit,

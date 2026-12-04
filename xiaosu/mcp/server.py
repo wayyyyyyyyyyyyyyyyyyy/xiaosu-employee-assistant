@@ -5,13 +5,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import os
 from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from mcp.server.fastmcp import FastMCP
 
 from xiaosu.config import load_config
@@ -32,7 +31,7 @@ def create_mcp_server(root_dir: Path | None = None) -> FastMCP:
     runtime.mkdir(parents=True, exist_ok=True)
 
     kb = KB(runtime / "knowledge.sqlite", embedding=cfg.embedding)
-    kb.seed(base / "examples")
+    kb.seed(base / "examples" if (base / "examples").is_dir() else ROOT / "examples")
     mock_api = FastAPI()
     mock_api.include_router(internal.router)
     svc = AssistantService(
@@ -62,25 +61,32 @@ def create_mcp_server(root_dir: Path | None = None) -> FastMCP:
     @mcp.tool()
     def get_employee(employee_id: str) -> dict:
         """按三位员工编号（如 001）查询员工档案详情。"""
-        return internal.get_employee(employee_id).model_dump(mode="json")
+        try:
+            return internal.get_employee(employee_id).model_dump(mode="json")
+        except (HTTPException, ValueError) as exc:
+            return {"error": str(exc.detail if isinstance(exc, HTTPException) else exc)}
 
     @mcp.tool()
     def get_attendance(employee_id: str, start: str, end: str) -> dict:
         """查询员工在 YYYY-MM-DD 起止日期范围内的考勤打卡明细与出勤天数。"""
-        return internal.get_attendance(employee_id, date.fromisoformat(start), date.fromisoformat(end)).model_dump(
-            mode="json"
-        )
+        try:
+            return internal.get_attendance(employee_id, date.fromisoformat(start), date.fromisoformat(end)).model_dump(
+                mode="json"
+            )
+        except (HTTPException, ValueError) as exc:
+            return {"error": str(exc.detail if isinstance(exc, HTTPException) else exc)}
 
     @mcp.tool()
     def get_orders(start: str, end: str) -> dict:
         """查询 YYYY-MM-DD 起止日期范围内的历史订单明细、退款数与净销售额汇总。"""
-        return internal.get_orders(date.fromisoformat(start), date.fromisoformat(end)).model_dump(mode="json")
+        try:
+            return internal.get_orders(date.fromisoformat(start), date.fromisoformat(end)).model_dump(mode="json")
+        except (HTTPException, ValueError) as exc:
+            return {"error": str(exc.detail if isinstance(exc, HTTPException) else exc)}
 
     @mcp.tool()
     async def ask_xiaosu(question: str, model_id: str = "") -> dict:
         """调用小苏完整问答引擎综合回答员工问题（支持知识库引用与工具自主调度）。"""
-        if model_id:
-            os.environ["DEFAULT_MODEL"] = model_id
         msg = IncomingPayload(
             channel="mcp",
             user_id="mcp-client",
@@ -92,7 +98,7 @@ def create_mcp_server(root_dir: Path | None = None) -> FastMCP:
         async def _noop(_part: str) -> None:
             return None
 
-        res = await svc.reply(msg, _noop)
+        res = await svc.reply(msg, _noop, model_override=model_id.strip() or None)
         return res
 
     return mcp

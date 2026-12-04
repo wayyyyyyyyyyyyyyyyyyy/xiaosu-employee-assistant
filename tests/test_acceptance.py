@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 
+import pytest
 from fastapi.testclient import TestClient
 
 from xiaosu.mcp.server import create_mcp_server
@@ -101,8 +103,18 @@ def test_web_streaming_static_assets_and_error_handling(client: TestClient):
     assert client.post("/admin/settings/test", json={"model": "mock"}).json()["ok"] is True
 
 
-def test_mcp_server_registers_six_tools(tmp_path):
+def test_mcp_server_registers_six_tools(tmp_path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("DEFAULT_MODEL", "deepseek-chat")
     server = create_mcp_server(root_dir=tmp_path)
     tools = asyncio.run(server.list_tools())
     names = {t.name for t in tools}
     assert names == {"search_kb", "search_employees", "get_employee", "get_attendance", "get_orders", "ask_xiaosu"}
+
+    ask_blocks = asyncio.run(server.call_tool("ask_xiaosu", {"question": "员工每年有几天年假？", "model_id": "mock"}))
+    ask_payload = json.loads(ask_blocks[0].text)
+    assert ask_payload["status"] == "ok" and ask_payload["model"] == "mock"
+    assert os.environ["DEFAULT_MODEL"] == "deepseek-chat"
+
+    emp_blocks = asyncio.run(server.call_tool("get_employee", {"employee_id": "999"}))
+    emp_payload = json.loads(emp_blocks[0].text)
+    assert "error" in emp_payload
